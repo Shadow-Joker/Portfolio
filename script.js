@@ -295,3 +295,91 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+/* ==========================================================================
+   MOTION LAYER
+   ========================================================================== */
+document.addEventListener('DOMContentLoaded', () => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  // Split hero name into letters
+  const name = document.querySelector('.hero-intro-name');
+  if (name && !name.dataset.split) {
+    const text = name.textContent;
+    name.dataset.split = '1';
+    name.setAttribute('aria-label', text);
+    name.textContent = '';
+    [...text].forEach((c, i) => {
+      const s = document.createElement('span');
+      s.className = 'char' + (c === ' ' ? ' space' : '');
+      s.style.setProperty('--i', i);
+      s.setAttribute('aria-hidden', 'true');
+      s.textContent = c === ' ' ? ' ' : c;
+      name.appendChild(s);
+    });
+  }
+
+  // Stagger indices
+  document.querySelectorAll('.stagger').forEach(g => {
+    [...g.children].forEach((c, i) => c.style.setProperty('--i', i));
+  });
+
+  // Scroll: progress bar, timeline spine, active nav link
+  const bar = document.getElementById('scroll-progress');
+  const timeline = document.querySelector('.timeline');
+  const items = [...document.querySelectorAll('.timeline-item')];
+  const links = [...document.querySelectorAll('.nav-link')];
+  const sections = links.map(l => document.querySelector(l.getAttribute('href')));
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    if (bar) bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+    if (timeline) {
+      const r = timeline.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (innerHeight * 0.6 - r.top) / r.height));
+      timeline.style.setProperty('--tl', p.toFixed(3));
+      items.forEach(it => it.classList.toggle('reached', it.getBoundingClientRect().top < innerHeight * 0.6));
+    }
+    let cur = -1;
+    sections.forEach((s, i) => { if (s && s.getBoundingClientRect().top < innerHeight * 0.4) cur = i; });
+    links.forEach((l, i) => l.classList.toggle('is-active', i === cur));
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+
+  if (reduce) return;
+
+  // Hero pointer depth
+  const hero = document.getElementById('hero');
+  if (hero && fine) {
+    hero.addEventListener('pointermove', e => {
+      const r = hero.getBoundingClientRect();
+      hero.style.setProperty('--px', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+      hero.style.setProperty('--py', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+    });
+    hero.addEventListener('pointerleave', () => { hero.style.setProperty('--px', 0); hero.style.setProperty('--py', 0); });
+  }
+
+  if (!fine) return;
+
+  // Card spotlight
+  document.querySelectorAll('.project-card, .certificate-card').forEach(c => {
+    c.addEventListener('pointermove', e => {
+      const r = c.getBoundingClientRect();
+      c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  });
+
+  // Magnetic buttons
+  document.querySelectorAll('.editorial-social-link, .btn, .filter-tab, .social-link').forEach(b => {
+    b.classList.add('magnetic');
+    b.addEventListener('pointermove', e => {
+      const r = b.getBoundingClientRect();
+      b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.22}px, ${(e.clientY - r.top - r.height / 2) * 0.3}px)`;
+    });
+    b.addEventListener('pointerleave', () => { b.style.transform = ''; });
+  });
+});
